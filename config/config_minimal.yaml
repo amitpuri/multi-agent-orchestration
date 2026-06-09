@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+#
+# config_minimal.yaml — Multi-Agent Orchestration Gateway Configuration
+# Run: agentgateway -f config/config_minimal.yaml
+# Admin UI: http://localhost:15000/ui/
+
+# LLM Gateway (Anthropic) at :4000
+llm:
+  models:
+  - name: claude-sonnet
+    provider: anthropic
+    params:
+      model: claude-sonnet-4-20250514
+      apiKey: "$ANTHROPIC_API_KEY"
+
+# A2A Gateway at :3000 → Multiple specialized agents
+binds:
+- port: 3000
+  listeners:
+  - routes:
+    - policies:
+        cors:
+          allowOrigins: ["*"]
+          allowHeaders: [content-type, cache-control]
+        a2a: {}
+      backends:
+      # Master Coordinator
+      - host: localhost:9999
+        pathPrefix: /coordinator
+      # Research Agent
+      - host: localhost:9998
+        pathPrefix: /research
+      # Analysis Agent  
+      - host: localhost:9997
+        pathPrefix: /analysis
+      # Synthesis Agent
+      - host: localhost:9996
+        pathPrefix: /synthesis
+      # Validation Agent
+      - host: localhost:9995
+        pathPrefix: /validation

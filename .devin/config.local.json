@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Exec(cd)",
+      "Exec(ls)",
+      "Exec(mkdir agents)",
+      "Exec(mkdir config)",
+      "Exec(mkdir data)"
+    ]
+  }
+}
