@@ -5,7 +5,9 @@
       "Exec(ls)",
       "Exec(mkdir agents)",
       "Exec(mkdir config)",
-      "Exec(mkdir data)"
+      "Exec(mkdir data)",
+      "Exec(dir)",
+      "Exec(python)"
     ]
   }
 }

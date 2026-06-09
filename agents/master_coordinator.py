@@ -23,11 +23,8 @@ import httpx
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
-GATEWAY_BASE = "http://localhost:3000"
-GATEWAY_ADMIN = "http://localhost:15000"
-
 claude = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY", ""))
-MODEL = "claude-sonnet-4-20250514"
+MODEL = "claude-sonnet-4-20250514"  # Note: Update to newer model when available
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -58,6 +55,7 @@ class AgentCapability:
     agent_id: str
     name: str
     skills: List[str]
+    url: str
     max_concurrent_tasks: int = 3
     current_load: int = 0
     avg_response_time: float = 0.0
@@ -284,9 +282,9 @@ class TaskDistributor:
                           task: DistributedTask, agent: AgentCapability) -> Optional[str]:
         """Execute a task on a specific agent."""
         task.status = TaskStatus.IN_PROGRESS
-        
+
         try:
-            url = f"{GATEWAY_BASE}/{agent.name}/tasks/send"
+            url = f"{agent.url}/tasks/send"
             payload = {
                 "id": task.task_id,
                 "message": {
@@ -294,22 +292,22 @@ class TaskDistributor:
                     "parts": [{"kind": "text", "text": task.description}]
                 }
             }
-            
+
             print(f"[distributor] executing {task.task_id} on {agent.name}")
-            
+
             resp = await http.post(url, json=payload, timeout=60)
             resp.raise_for_status()
-            
+
             data = resp.json()
             state = data.get("status", {}).get("state", "unknown")
             task.completed_at = datetime.utcnow().isoformat()
-            
+
             if state == "completed":
                 parts = data.get("result", {}).get("parts", [])
                 return "\n".join(p["text"] for p in parts if p.get("kind") == "text")
             else:
                 return None
-                
+
         except Exception as exc:
             print(f"[distributor] task {task.task_id} failed: {exc}")
             task.completed_at = datetime.utcnow().isoformat()
@@ -490,7 +488,7 @@ Provide a final answer that prioritizes higher-priority inputs while incorporati
             final_answer=resp.content[0].text,
             confidence_score=0.85,
             agent_contributions={agent_id: 1.0/len(request.agent_results) 
-                               for agent_id, request.agent_results},
+                               for agent_id in request.agent_results},
             conflict_resolution="hierarchical_priority",
             metadata={"synthesis_type": "hierarchical"}
         )
@@ -519,15 +517,15 @@ class MasterCoordinator:
         Discover all specialized agents via their agent cards.
         """
         agent_configs = [
-            ("research-agent", "localhost:9998/research", ["research", "search", "investigation"]),
-            ("analysis-agent", "localhost:9997/analysis", ["analysis", "data-analysis", "reasoning"]),
-            ("synthesis-agent", "localhost:9996/synthesis", ["synthesis", "integration", "summary"]),
-            ("validation-agent", "localhost:9995/validation", ["validation", "quality-check", "review"]),
+            ("research-agent", "http://localhost:9998", ["research", "search", "investigation"]),
+            ("analysis-agent", "http://localhost:9997", ["analysis", "data-analysis", "reasoning"]),
+            ("synthesis-agent", "http://localhost:9996", ["synthesis", "integration", "summary"]),
+            ("validation-agent", "http://localhost:9995", ["validation", "quality-check", "review"]),
         ]
 
-        for agent_id, route_path, skills in agent_configs:
+        for agent_id, agent_url, skills in agent_configs:
             try:
-                url = f"{GATEWAY_BASE}/{route_path}/.well-known/agent.json"
+                url = f"{agent_url}/.well-known/agent.json"
                 resp = await http.get(url, timeout=5)
                 resp.raise_for_status()
                 card = resp.json()
@@ -536,6 +534,7 @@ class MasterCoordinator:
                     agent_id=agent_id,
                     name=card.get("name", agent_id),
                     skills=skills + [s.get("id") for s in card.get("skills", [])],
+                    url=agent_url,
                     max_concurrent_tasks=3
                 )
                 self.registry.register_agent(agent)
@@ -547,6 +546,7 @@ class MasterCoordinator:
                     agent_id=agent_id,
                     name=agent_id,
                     skills=skills,
+                    url=agent_url,
                     max_concurrent_tasks=3
                 )
                 self.registry.register_agent(agent)
@@ -685,7 +685,7 @@ async def main():
 
     for query in test_queries:
         result = await coordinator.process_complex_query(query, synthesis_type="consensus")
-        print(f"\n[FINAL ANSWER]\n{result}\n{'─'*60}")
+        print(f"\n[FINAL ANSWER]\n{result}\n{'-'*60}")
         await asyncio.sleep(1)
 
 

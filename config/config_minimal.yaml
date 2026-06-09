@@ -18,24 +18,53 @@ binds:
 - port: 3000
   listeners:
   - routes:
-    - policies:
+    - matches:
+      - path:
+          pathPrefix: /coordinator
+      backends:
+      - host: localhost:9999
+      policies:
         cors:
           allowOrigins: ["*"]
           allowHeaders: [content-type, cache-control]
         a2a: {}
+    - matches:
+      - path:
+          pathPrefix: /research
       backends:
-      # Master Coordinator
-      - host: localhost:9999
-        pathPrefix: /coordinator
-      # Research Agent
       - host: localhost:9998
-        pathPrefix: /research
-      # Analysis Agent  
+      policies:
+        cors:
+          allowOrigins: ["*"]
+          allowHeaders: [content-type, cache-control]
+        a2a: {}
+    - matches:
+      - path:
+          pathPrefix: /analysis
+      backends:
       - host: localhost:9997
-        pathPrefix: /analysis
-      # Synthesis Agent
+      policies:
+        cors:
+          allowOrigins: ["*"]
+          allowHeaders: [content-type, cache-control]
+        a2a: {}
+    - matches:
+      - path:
+          pathPrefix: /synthesis
+      backends:
       - host: localhost:9996
-        pathPrefix: /synthesis
-      # Validation Agent
+      policies:
+        cors:
+          allowOrigins: ["*"]
+          allowHeaders: [content-type, cache-control]
+        a2a: {}
+    - matches:
+      - path:
+          pathPrefix: /validation
+      backends:
       - host: localhost:9995
-        pathPrefix: /validation
+      policies:
+        cors:
+          allowOrigins: ["*"]
+          allowHeaders: [content-type, cache-control]
+        a2a: {}
